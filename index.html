@@ -75,10 +75,10 @@
   </div>
 </section>
 
-      <section class="new-games-shortcut container" aria-label="新ゲームのご案内">
+      <section class="new-games-shortcut container" aria-labelledby="accent-announcement">
         <div class="new-games-banner">
-          <div class="new-games-content"><span class="new-games-badge">NEW! 3 GAMES</span><h2>新しいリズムゲームを3種類追加！</h2><p>裏拍チャレンジ・無音テンポキープ・リズム記憶。メトロノーム練習も無料で遊べます。</p></div>
-          <a class="button button-primary new-games-link" href="#modes">新ゲームで遊ぶ <span aria-hidden="true">↗</span></a>
+          <div class="new-games-content"><h2 id="accent-announcement">新ゲーム「アクセントキャッチ」</h2><p>強い音だけをタップ。4拍ごとに変わるリズムをつかもう。</p></div>
+          <a class="button button-primary new-games-link" href="/?game=accent#mode-player">アクセントキャッチで遊ぶ</a>
         </div>
       </section>
 
@@ -198,27 +198,51 @@
 
 <section class="modes-section" id="modes" aria-labelledby="modes-title">
   <div class="container">
-    <div class="section-head"><div class="section-kicker">MORE RHYTHM GAMES</div><h2 id="modes-title">遊びながら、リズム感を磨こう。</h2><p>診断のあとも練習できる5つのモード。全部無料でプレイできます。</p></div>
+    <div class="section-head"><div class="section-kicker">MORE RHYTHM GAMES</div><h2 id="modes-title">遊びながら、リズム感を磨こう。</h2><p>診断のあとも練習できる6つのモード。全部無料でプレイできます。</p></div>
     <div class="modes-grid" role="group" aria-label="練習ゲームを選ぶ">
       <button class="mode-card is-chosen" type="button" data-mode="practice" aria-pressed="true"><span class="mode-icon">♫</span><strong>メトロノーム練習</strong><small>24拍でタイミングを身につける</small></button>
       <button class="mode-card" type="button" data-mode="offbeat" aria-pressed="false"><span class="mode-icon">♬</span><strong>裏拍チャレンジ</strong><small>音と音の真ん中を狙う</small></button>
       <button class="mode-card" type="button" data-mode="silence" aria-pressed="false"><span class="mode-icon">◌</span><strong>無音テンポキープ</strong><small>音が消えてもリズムを保つ</small></button>
       <button class="mode-card" type="button" data-mode="memory" aria-pressed="false"><span class="mode-icon">✧</span><strong>リズム記憶</strong><small>聴いたパターンを再現する</small></button>
       <button class="mode-card" type="button" data-mode="switchbeat" aria-pressed="false"><span class="mode-icon">↔</span><strong>表拍・裏拍スイッチ</strong><small>音と中間を交互にタップ</small></button>
+      <button class="mode-card" type="button" data-mode="accent" aria-pressed="false"><span class="mode-icon" aria-hidden="true">♪</span><strong>アクセントキャッチ</strong><small>強い音だけをタップ</small></button>
     </div>
 <nav class="game-guide-links" aria-label="ゲームごとの遊び方"><span>遊び方を詳しく見る：</span><a href="/guide/offbeat.html">裏拍チャレンジのコツ ↗</a><a href="/guide/silence.html">無音テンポのコツ ↗</a><a href="/guide/memory.html">リズム記憶のコツ ↗</a><a href="/guide/switchbeat.html">表拍・裏拍スイッチのコツ ↗</a></nav>
     <div class="mode-player" id="mode-player">
       <div class="mode-player-header"><div><span class="mini-label">RHYTHM TRAINING</span><h3 id="mode-title">メトロノーム練習</h3><p id="mode-description">音に合わせて24拍タップしてみよう。</p></div><label class="mode-bpm-label" for="mode-bpm">テンポ <select id="mode-bpm"><option value="80">80 BPM</option><option value="110" selected>110 BPM</option><option value="140">140 BPM</option></select></label></div>
       <div class="custom-tempo mode-custom-tempo"><label for="mode-custom-bpm">ゲームの自由BPM</label><input id="mode-custom-bpm" type="number" min="60" max="180" value="120" step="1" inputmode="numeric" />
       <button id="mode-custom-apply" type="button" class="button button-outline">テンポを設定</button><small id="mode-custom-feedback" role="status">60〜180 BPM</small></div>
-      <div class="mode-play-area"><button type="button" class="focus-exit">通常表示に戻す ✕</button><p id="mode-status" role="status" aria-live="polite">モードを選んでスタート！</p><button id="mode-pad" class="mode-tap-pad" type="button" disabled aria-label="リズムをタップする">♪<small>ここをタップ</small></button><p id="mode-progress" class="mode-progress">準備OK</p>
-<div class="instant-meter" id="mode-meter" role="group" aria-label="リアルタイムのタップ誤差">
+      <div class="mode-play-area"><button type="button" class="focus-exit">通常表示に戻す ✕</button><p id="mode-status" role="status" aria-live="polite">モードを選んでスタート！</p>
+        <ol class="accent-cues" id="accent-cues" aria-label="この小節でタップする拍" hidden>
+          <li><span>1</span><strong></strong></li>
+          <li><span>2</span><strong></strong></li>
+          <li><span>3</span><strong></strong></li>
+          <li><span>4</span><strong></strong></li>
+        </ol>
+        <button id="mode-pad" class="mode-tap-pad" type="button" disabled hidden aria-label="リズムをタップする">♪<small>ここをタップ</small></button><p id="mode-progress" class="mode-progress">準備OK</p>
+<div class="instant-meter" id="mode-meter" role="group" aria-label="リアルタイムのタップ誤差" hidden>
   <div class="instant-meter-heading"><span>タップのタイミング</span><strong class="instant-meter-reading" data-meter-reading aria-live="polite" aria-atomic="true">タップするとズレがわかる</strong></div>
   <div class="instant-meter-labels" aria-hidden="true"><span>早い</span><span>ぴったり</span><span>遅い</span></div>
   <div class="instant-meter-track" aria-hidden="true"><span class="instant-meter-zero"></span><span class="instant-meter-needle" data-meter-needle></span></div>
   <div class="instant-meter-scale" aria-hidden="true"><span data-meter-minus>−230 ms</span><span>0 ms</span><span data-meter-plus>＋230 ms</span></div>
-</div><p id="mode-best" class="mode-best">練習モード：自分のペースで上達しよう</p><p id="mode-result" class="mode-result" aria-live="polite"></p></div>
-      <div class="mode-controls"><button class="button button-primary" id="mode-start" type="button">ゲームスタート ↗</button><button class="button button-outline" id="mode-stop" type="button" hidden>やめる ↺</button><button class="button button-secondary" id="mode-share" type="button" hidden>スコアを共有 ↗</button></div>
+</div><p id="mode-best" class="mode-best">練習モード：自分のペースで上達しよう</p>
+        <section class="mode-summary" id="mode-summary" aria-labelledby="mode-summary-title" hidden>
+          <h4 id="mode-summary-title" tabindex="-1">ゲーム結果</h4>
+          <div class="mode-summary-metrics">
+            <p><strong id="mode-score">0</strong><span> / 100 点</span></p>
+            <p id="mode-hits"></p>
+          </div>
+          <div class="instant-meter result-average-meter" id="mode-average-meter" role="group" aria-label="平均タップタイミングの傾向">
+            <div class="instant-meter-heading"><span>平均タイミングの偏り</span><strong class="instant-meter-reading" data-meter-reading></strong></div>
+            <div class="instant-meter-labels" aria-hidden="true"><span>早い</span><span>ぴったり</span><span>遅い</span></div>
+            <div class="instant-meter-track" aria-hidden="true"><span class="instant-meter-zero"></span><span class="instant-meter-needle" data-meter-needle></span></div>
+            <div class="instant-meter-scale" aria-hidden="true"><span data-meter-minus></span><span>0 ms</span><span data-meter-plus></span></div>
+            <p class="result-average-note" id="mode-average-note"></p>
+          </div>
+        </section>
+        <p id="mode-result" class="mode-result" aria-live="polite"></p>
+      </div>
+      <div class="mode-controls"><button class="button button-primary" id="mode-start" type="button">ゲームスタート</button><button class="button button-outline" id="mode-stop" type="button" hidden>やめる</button><button class="button button-secondary" id="mode-share" type="button" hidden>スコアを共有</button></div>
       <p class="mode-caveat">練習結果はゲーム上の参考値です。Bluetooth機器や端末の遅延は上の「タイミング補正」を共通で使用します。</p>
     </div>
   </div>

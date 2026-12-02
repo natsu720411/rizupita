@@ -1,8 +1,9 @@
 
 import './extras.css';
-import {scoreBeats,normalizeInputTimeStamp} from './rhythm-core.js';
+import {scoreBeats,scoringWindowSeconds,normalizeInputTimeStamp} from './rhythm-core.js';
 import {createInstantMeter} from './timing-meter.js';
 import {validBpm} from './upgrade-core.js';
+import {ACCENT_CHART,buildAccentTargets} from './accent-rhythm.js';
 
 const byId=(id)=>document.getElementById(id);
 const latencyKey='rizupita-latency-ms';
@@ -30,13 +31,34 @@ const specs={
  offbeat:{title:'裏拍チャレンジ',desc:'16回鳴るメトロノームの「ちょうど真ん中」を狙ってタップ。',help:'音と次の音の間を狙ってタップ！'},
  silence:{title:'無音テンポキープ',desc:'最初の8拍は音が鳴るけれど、後半8拍は無音。自分のテンポを試そう。',help:'8拍目のあと音が消えても、そのままタップ！'},
  memory:{title:'リズム記憶',desc:'8拍のフレーズを聴いて覚え、次の8拍で同じ場所だけをタップ。',help:'お手本を聴いて、後半8拍でパターンを再現！'},
- switchbeat:{title:'表拍・裏拍スイッチ',desc:'奇数拍は音に合わせ、偶数拍は音と音の中間を狙う16拍ゲーム。',help:'1・3・5…は音と一緒、2・4・6…は音と音の間！'}
+ switchbeat:{title:'表拍・裏拍スイッチ',desc:'奇数拍は音に合わせ、偶数拍は音と音の中間を狙う16拍ゲーム。',help:'1・3・5…は音と一緒、2・4・6…は音と音の間！'},
+ accent:{title:'アクセントキャッチ',desc:'4拍のカウントのあと、強い音だけをタップ。16拍の中に8回のチャンスがあります。',help:'「タップ」の拍で押して、「休み」の拍は待とう。'}
 };
 const modeButtons=[...document.querySelectorAll('[data-mode]')];
 const modeTap=byId('mode-pad'),modeStart=byId('mode-start'),modeStop=byId('mode-stop');
 const modeTempo=byId('mode-bpm');
+const modePlayer=byId('mode-player');
 const modeMeter=createInstantMeter('mode-meter');
+const liveModeMeter=byId('mode-meter');
+const modeAverage=createInstantMeter('mode-average-meter');
+const modeSummary=byId('mode-summary');
+const accentCues=byId('accent-cues');
 let latestModeResult=null;
+function renderAccentCues(bar,activeBeat=-1){
+  ACCENT_CHART[bar].forEach((accent,i)=>{
+    const cue=accentCues.children[i];
+    cue.classList.toggle('is-accent',accent);
+    cue.classList.toggle('is-current',i===activeBeat);
+    cue.querySelector('strong').textContent=accent?'タップ':'休み';
+  });
+}
+function prepareModeView(playing=false){
+  modeSummary.hidden=true;
+  liveModeMeter.hidden=!playing;
+  modeTap.hidden=!playing;
+  accentCues.hidden=mode!=='accent';
+  if(mode==='accent')renderAccentCues(0);
+}
 function updateModeBest() {
   const label=byId('mode-best');
   if(mode==='practice'){label.textContent='練習モード：自分のペースで上達しよう';return;}
@@ -49,7 +71,7 @@ function updateModeBest() {
 modeTempo.addEventListener('change',()=>{updateModeBest();modeMeter.reset(Number(modeTempo.value));});
 function setModeTempo(value){
   const bpm=validBpm(value);if(bpm===null){byId('mode-custom-feedback').textContent='60〜180の整数を入力してください';return false;}
-  if(state){byId('mode-custom-feedback').textContent='プレイが終わってから変更してください';return false;}
+  if(state||modeStart.disabled){byId('mode-custom-feedback').textContent='プレイが終わってから変更してください';return false;}
   let option=[...modeTempo.options].find(o=>Number(o.value)===bpm);
   if(!option){
     option=document.createElement('option');option.value=String(bpm);option.textContent=bpm+' BPM（自由）';
@@ -67,7 +89,10 @@ byId('mode-custom-bpm').addEventListener('keydown',event=>{if(event.key==='Enter
 
 let mode='practice',state=null,context=null,rafId=0,token=0;
 const COUNT_IN=4;
-function announce(message){byId('mode-status').textContent=message;}
+function announce(message){
+  const status=byId('mode-status');
+  if(status.textContent!==message)status.textContent=message;
+}
 function setModeButtons(disabled){modeButtons.forEach(el=>el.disabled=disabled);modeTempo.disabled=disabled;}
 function stopMode(quiet=false){
   token++;
@@ -78,11 +103,15 @@ function stopMode(quiet=false){
   modeStart.hidden=false;modeStart.disabled=false;modeStop.hidden=true;
   byId('mode-share').hidden=true;
   setModeButtons(false);
-  if(!quiet)announce('モードを選んでスタート！');
+  if(!quiet){
+    announce('モードを選んでスタート！');
+    byId('mode-progress').textContent=specs[mode].help;
+    prepareModeView();
+  }
   modeMeter.reset(Number(modeTempo.value));
 }
 function selectMode(next){
-  if(!specs[next] || state) return;
+  if(!Object.hasOwn(specs,next)||state||modeStart.disabled)return false;
   mode=next;
   modeButtons.forEach(button=>{
     const selected=button.dataset.mode===mode;
@@ -94,16 +123,22 @@ function selectMode(next){
   byId('mode-result').textContent='';
   byId('mode-share').hidden=true;
   latestModeResult=null;
-  byId('mode-progress').textContent='準備OK';
+  modeStart.textContent='ゲームスタート';
+  byId('mode-progress').textContent=specs[mode].help;
+  prepareModeView();
   announce('モードを選んでスタート！');
   updateModeBest();
   modeMeter.reset(Number(modeTempo.value));
+  return true;
 }
-modeButtons.forEach(button=>button.addEventListener('click',()=>selectMode(button.dataset.mode)));
+modeButtons.forEach(button=>button.addEventListener('click',()=>{
+  if(!selectMode(button.dataset.mode)||!window.matchMedia('(max-width: 700px)').matches)return;
+  modeStart.focus({preventScroll:true});
+  modePlayer.scrollIntoView({block:'start'});
+}));
 window.addEventListener('rizupita:recommend-mode',event=>{
   const info=event.detail;
-  if(!info||!specs[info.mode]||state)return;
-  selectMode(info.mode);
+  if(!info||!selectMode(info.mode))return;
   if(validBpm(info.bpm)!==null)setModeTempo(info.bpm);
 });
 function playTone(ctx,at,pitch,volume,nodes,duration=.075){
@@ -132,14 +167,19 @@ function patternOfEight() {
   return out;
 }
 async function beginMode(){
+  const focusPadOnReady=document.activeElement===modeStart;
   stopMode(true);
   window.dispatchEvent(new CustomEvent('rizupita:begin',{detail:{source:'mode'}}));
   const localToken=token;
   const currentMode=mode;
   const bpm=Number(modeTempo.value);
   modeStart.disabled=true;
+  setModeButtons(true);
+  prepareModeView(true);
+  latestModeResult=null;
   byId('mode-result').textContent='';
   announce('音を準備中…');
+  const nodes=[];
   try{
     const Context=window.AudioContext||window.webkitAudioContext;
     if(!Context)throw Error('このブラウザは音の再生に対応していません。');
@@ -149,11 +189,11 @@ async function beginMode(){
     if(document.hidden){stopMode();announce('画面を切り替えたため中止しました。');return;}
     const interval=60/bpm,at=context.currentTime+.3;
     const start=at+COUNT_IN*interval;
-    const nodes=[];
     for(let i=0;i<COUNT_IN;i++)playTone(context,at+i*interval,i===0?1200:900,.18,nodes);
-    const targets=[],pattern=currentMode==='memory'?patternOfEight():null;
+    let targets=[];
     let end;
     if(currentMode==='memory'){
+      const pattern=patternOfEight();
       for(let i=0;i<8;i++){
         if(pattern[i])playTone(context,start+i*interval,960,.19,nodes);
         else playTone(context,start+i*interval,430,.045,nodes);
@@ -161,6 +201,13 @@ async function beginMode(){
         if(pattern[i])targets.push({time:start+(8+i)*interval,hit:null,index:i+1});
       }
       end=start+16*interval+.18;
+    }else if(currentMode==='accent'){
+      const beats=ACCENT_CHART.flat();
+      beats.forEach((accent,i)=>{
+        playTone(context,start+i*interval,accent ? 1120 : 440,accent ? .2 : .065,nodes,accent ? .095 : .05);
+      });
+      targets=buildAccentTargets(start,interval);
+      end=start+beats.length*interval+.18;
     }else{
       const length=currentMode==='practice'?24:16;
       for(let i=0;i<length;i++){
@@ -169,11 +216,10 @@ async function beginMode(){
       }
       end=start+length*interval+.18;
     }
-    state={mode:currentMode,ctx:context,start,interval,bpm,targets,nodes,extra:0,end,pattern,lastProgress:''};
+    state={mode:currentMode,ctx:context,start,interval,bpm,targets,nodes,extra:0,end,focusPadOnReady,lastProgress:''};
     document.body.dataset.playFocus='mode';document.body.classList.remove('focus-paused');
-    requestAnimationFrame(()=>byId('mode-player').scrollIntoView({behavior:'auto',block:'start'}));
+    modePlayer.scrollIntoView({behavior:'instant',block:'start'});
     modeStart.hidden=true;modeStop.hidden=false;
-    setModeButtons(true);
     modeTap.disabled=true;
     announce('最初の4拍を聴いてテンポをつかもう。');
     byId('mode-progress').textContent='カウント中…';
@@ -181,7 +227,8 @@ async function beginMode(){
     window.dispatchEvent(new CustomEvent('rizupita:analytics',{detail:{name:'mode_start',params:{mode:currentMode,tempo:bpm}}}));
   }catch(error){
     if(localToken!==token)return;
-    modeStart.disabled=false;
+    if(!state)nodes.forEach(node=>{try{node.stop();}catch{}});
+    stopMode();
     announce(error?.message||'音を開始できませんでした。');
   }
 }
@@ -189,8 +236,11 @@ function frame(){
   if(!state)return;
   const t=state.ctx.currentTime;
   if(t>=state.end){finishMode();return;}
-  const allowedAt=state.start + (state.mode==='memory'?8*state.interval:state.mode==='offbeat'?state.interval/2:0) - Math.min(.23,state.interval*.44);
-  if(t>=allowedAt&&modeTap.disabled)modeTap.disabled=false;
+  const allowedAt=state.start + (state.mode==='memory'?8*state.interval:state.mode==='offbeat'?state.interval/2:0) - scoringWindowSeconds(state.interval);
+  if(t>=allowedAt&&modeTap.disabled){
+    modeTap.disabled=false;
+    if(state.focusPadOnReady&&document.activeElement===document.body)modeTap.focus({preventScroll:true});
+  }
   let label='';
   if(t<state.start){
     label='あと '+Math.max(1,Math.ceil((state.start-t)/state.interval))+' 拍でスタート';
@@ -199,6 +249,13 @@ function frame(){
     label=i<=8?'お手本 '+i+' / 8 拍': 'あなたの番 '+(i-8)+' / 8 拍';
     if(i>8)announce('お手本と同じ場所だけをタップ！');
     else announce('まずはリズムを覚えよう。まだタップしないでね。');
+  }else if(state.mode==='accent'){
+    const beatsPerBar=ACCENT_CHART[0].length;
+    const beat=Math.min(ACCENT_CHART.length*beatsPerBar-1,Math.floor((t-state.start)/state.interval));
+    const bar=Math.floor(beat/beatsPerBar);
+    label='小節 '+(bar+1)+' / '+ACCENT_CHART.length+' · '+(beat%beatsPerBar+1)+' 拍目';
+    if(label!==state.lastProgress)renderAccentCues(bar,beat%beatsPerBar);
+    announce('強い音だけをタップ！');
   }else{
     const length=state.mode==='practice'?24:16;
     const i=Math.min(length,Math.floor((t-state.start)/state.interval)+1);
@@ -216,7 +273,7 @@ function tapMode(event){
   const time=getEventTime(event,state.ctx);
   if(time<state.start-.25 || time>state.end) return;
   if(state.mode==='memory'&&time<state.start+8*state.interval){return;}
-  const windowSec=Math.min(.23,state.interval*.44);
+  const windowSec=scoringWindowSeconds(state.interval);
   let best=null,diff=Infinity;
   for(const target of state.targets){
     if(target.hit!==null)continue;
@@ -241,32 +298,50 @@ function tapMode(event){
 function finishMode(){
   if(!state)return;
   const result=state;
-  const ok=result.targets.filter(x=>Number.isFinite(x.hit));
-  const assessed=scoreBeats(result.targets.map(target=>target.hit),result.bpm,result.extra,4);
-  const score=assessed.score;
-  const average=assessed.meanAbs===null?null:Math.round(assessed.meanAbs);
-  const modeName=specs[result.mode].title;
-  let message=modeName+'：'+score+'点！　平均ズレ '+(average??'—')+'ms（'+ok.length+'/'+result.targets.length+'拍成功）';
+  const {score,hits,meanSigned,meanAbs}=scoreBeats(result.targets.map(target=>target.hit),result.bpm,result.extra,4);
+  const focusResult=document.activeElement===document.body||modePlayer.contains(document.activeElement);
+  let message='';
   if(result.mode!=='practice'){
     const key='rizupita-mode-best-'+result.mode+'-'+result.bpm;
     try{
       const prev=Number(localStorage.getItem(key)??-1);
-      if(score>prev){localStorage.setItem(key,String(score));message+=' ✦ 自己ベスト！';}
+      if(score>prev){localStorage.setItem(key,String(score));message='自己ベストを更新！';}
     }catch{}
-  }else message+='　続けて練習しよう！';
+  }
   stopMode(true);
-  announce('チャレンジ終了！');
-  byId('mode-progress').textContent=specs[result.mode].help;
+  announce('チャレンジ終了。');
+  byId('mode-progress').textContent='';
+  accentCues.hidden=true;
+  modeTap.hidden=true;
+  liveModeMeter.hidden=true;
+  byId('mode-score').textContent=score;
+  byId('mode-hits').textContent=hits+' / '+result.targets.length+' 拍成功';
+  byId('mode-average-note').textContent=modeAverage.showAverage(meanSigned,meanAbs,result.bpm).note;
+  modeSummary.hidden=false;
   byId('mode-result').textContent=message;
+  modeStart.textContent='もう一度遊ぶ';
   latestModeResult={mode:result.mode,bpm:result.bpm,score};
   byId('mode-share').hidden=false;
   updateModeBest();
+  if(focusResult){
+    byId('mode-summary-title').focus({preventScroll:true});
+    modeSummary.scrollIntoView({block:'start'});
+  }
   window.dispatchEvent(new CustomEvent('rizupita:mode-result',{detail:{mode:result.mode,bpm:result.bpm,score}}));
   window.dispatchEvent(new CustomEvent('rizupita:analytics',{detail:{name:'mode_complete',params:{mode:result.mode,tempo:result.bpm,score}}}));
 }
 modeStart.addEventListener('click',beginMode);
-modeStop.addEventListener('click',()=>{stopMode();byId('mode-result').textContent='中止しました。もう一度挑戦できます。';});
-modeTap.addEventListener('pointerdown',event=>{event.preventDefault();tapMode(event);});
+modeStop.addEventListener('click',()=>{
+  stopMode();
+  byId('mode-result').textContent='中止しました。もう一度挑戦できます。';
+  modeStart.focus({preventScroll:true});
+});
+modeTap.addEventListener('pointerdown',event=>{
+  if(event.button!==0||!event.isPrimary)return;
+  event.preventDefault();
+  tapMode(event);
+});
+modeTap.addEventListener('click',event=>{if(event.detail===0)tapMode(event);});
 modeTap.addEventListener('keydown',event=>{
  if((event.code==='Space'||event.code==='Enter')&&!event.repeat){event.preventDefault();event.stopPropagation();tapMode(event);}
 });
@@ -302,8 +377,7 @@ async function shareModeResult() {
 }
 byId('mode-share').addEventListener('click',shareModeResult);
 const requestedMode=new URLSearchParams(location.search).get('game');
-if(requestedMode&&specs[requestedMode])selectMode(requestedMode);
-else updateModeBest();
+if(!selectMode(requestedMode))updateModeBest();
 
 // Create a shareable PNG locally in the browser. No scores or images leave the device.
 let latest=null;

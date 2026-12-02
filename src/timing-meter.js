@@ -49,7 +49,7 @@ export function createInstantMeter(id){
   const needle=root.querySelector('[data-meter-needle]');
   const minus=root.querySelector('[data-meter-minus]');
   const plus=root.querySelector('[data-meter-plus]');
-  const states=['has-reading','is-perfect','is-early','is-late','is-miss'];
+  const states=['has-reading','is-perfect','is-early','is-late','is-miss','is-invalid'];
   function applyReading(view){
     root.classList.remove(...states);
     root.classList.add('has-reading','is-'+view.status);
