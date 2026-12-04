@@ -97,7 +97,7 @@ function cancelGame() {
   if(document.body.dataset.playFocus==='diagnosis')delete document.body.dataset.playFocus;
 }
 function setDifficulty(nextBpm) {
-  if(game||validBpm(nextBpm)===null)return;
+  if(game||startButton.disabled||validBpm(nextBpm)===null)return;
   bpm=nextBpm;
   for(const button of buttons) {
     const selected=Number(button.dataset.bpm)===bpm;
@@ -117,7 +117,7 @@ buttons.forEach(button=>{
 function applyCustomBpm(){
   const next=validBpm($('custom-bpm').value);
   if(next===null){$('custom-bpm-feedback').textContent='60〜180の整数を入力してください';return;}
-  if(game){$('custom-bpm-feedback').textContent='診断を終了してから変更してください';return;}
+  if(game||startButton.disabled){$('custom-bpm-feedback').textContent='診断を終了してから変更してください';return;}
   setDifficulty(next);$('custom-bpm-feedback').textContent=next+' BPM に設定しました ✓';
 }
 $('custom-bpm-apply').addEventListener('click',applyCustomBpm);
@@ -258,7 +258,7 @@ function hitBeat(event) {
   const dot=progressEl.children[index];
   if(dot) dot.classList.add('is-hit');
 }
-tapPad.addEventListener('pointerdown',(event)=>{event.preventDefault();hitBeat(event);});
+tapPad.addEventListener('pointerdown',(event)=>{if(event.button!==0||!event.isPrimary)return;event.preventDefault();hitBeat(event);});
 tapPad.addEventListener('keydown',event=>{
   if((event.code==='Space'||event.code==='Enter')&&!event.repeat){event.preventDefault();event.stopPropagation();hitBeat(event);}
 });
