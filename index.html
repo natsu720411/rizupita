@@ -286,7 +286,19 @@
  </div>
 </section>
       <section class="closing-section container"><div class="closing-box"><span class="closing-sparkle">✦</span><h2>さあ、ビートにのってみよう。</h2><p>あなたの「ピタッ！」を見つけにいこう。</p><a href="#diagnosis" class="button button-white">無料でリズム感を診断する ↗</a></div></section>
-    </main>
+    <section class="container" id="tempo-lab" style="margin:2rem auto;padding:1.5rem;border:1px solid #aaa;border-radius:16px">
+<h2>テンポ研究室｜BPM当て・メトロノーム</h2><p>音を聴いてテンポを当てたり、8ビート・16ビートの練習ができます。</p>
+<div style="display:flex;flex-wrap:wrap;gap:12px;align-items:center"><label>BPM <input id="lab-bpm" type="number" min="60" max="180" value="100" style="width:80px"></label><label>分割 <select id="lab-sub"><option value="1">4分音符</option><option value="2">8ビート</option><option value="4">16ビート</option></select></label><button type="button" id="lab-play">練習開始</button><button type="button" id="lab-quiz">BPM当て開始</button><button type="button" id="lab-stop">停止</button></div>
+<p><label>予想BPM <input id="lab-guess" type="number" min="60" max="180" value="100" style="width:80px"></label> <button type="button" id="lab-answer" disabled>答え合わせ</button></p><p id="lab-status" role="status">音量を調整してから始めてください。</p>
+</section>
+<script type="module">
+const el=id=>document.getElementById('lab-'+id);
+let ctx,timer=0,nodes=new Set(),generation=0,answer=null;
+function stop(){generation++;clearInterval(timer);timer=0;for(const n of nodes){try{n.stop()}catch{}}nodes.clear();answer=null;el('answer').disabled=true;}
+async function play(quiz){stop();window.dispatchEvent(new CustomEvent('rizupita:begin',{detail:{source:'tempo-lab'}}));const token=generation;const bpm=quiz?60+Math.floor(Math.random()*121):Number(el('bpm').value);if(!Number.isInteger(bpm)||bpm<60||bpm>180){el('status').textContent='60〜180の整数を入力してください。';return;}try{const Audio=window.AudioContext||window.webkitAudioContext;ctx=ctx||new Audio();await ctx.resume();if(token!==generation||document.hidden)return;const sub=quiz?1:Number(el('sub').value);let next=ctx.currentTime+.12,i=0;const limit=quiz?12:Infinity;answer=quiz?bpm:null;el('answer').disabled=!quiz;el('status').textContent=quiz?'音を聴いてBPMを予想しよう。':bpm+' BPMで練習中';function schedule(){while(next<ctx.currentTime+.15&&i<limit){const o=ctx.createOscillator(),g=ctx.createGain();o.frequency.value=i%(4*sub)===0?1100:i%sub===0?800:500;g.gain.setValueAtTime(.0001,next);g.gain.exponentialRampToValueAtTime(.12*(window.rizupitaGetVolume?.()??.7)+.0001,next+.005);g.gain.exponentialRampToValueAtTime(.0001,next+.045);o.connect(g);g.connect(ctx.destination);nodes.add(o);o.onended=()=>{nodes.delete(o);o.disconnect();g.disconnect()};o.start(next);o.stop(next+.05);next+=60/bpm/sub;i++;}if(i>=limit){clearInterval(timer);timer=0;}}timer=setInterval(schedule,25);schedule();}catch{stop();el('status').textContent='音を再生できませんでした。';}}
+el('play').onclick=()=>play(false);el('quiz').onclick=()=>play(true);el('stop').onclick=()=>{stop();el('status').textContent='停止しました。';};el('answer').onclick=()=>{const guess=Number(el('guess').value);if(answer===null||!Number.isInteger(guess)||guess<60||guess>180)return;const actual=answer;stop();el('status').textContent='正解 '+actual+' BPM！ 誤差 '+Math.abs(actual-guess)+' BPM';};window.addEventListener('rizupita:begin',e=>{if(e.detail?.source!=='tempo-lab')stop()});document.addEventListener('visibilitychange',()=>{if(document.hidden)stop()});
+</script>
+</main>
     <footer class="site-footer"><div class="container footer-inner"><a class="brand brand-footer" href="#top"><span class="brand-mark" aria-hidden="true">♪</span> リズピタ<span class="brand-dot">.</span></a><p>リズムが合うと、ちょっと嬉しい。</p><a href="/privacy.html" class="footer-privacy">データの取り扱い</a><small>© 2026 リズピタ / 無料リズム感診断</small></div></footer>
   </div>
   <nav class="mobile-quick-nav" aria-label="スマホ用のクイックメニュー">
