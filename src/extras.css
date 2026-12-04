@@ -331,3 +331,19 @@
  .mode-summary{padding:16px 12px}
 }
 @media(prefers-reduced-motion:reduce){.welcome-guide details,.achievement-badge,.history-detail{transition:none!important}}
+
+.training-links,.game-directory{display:flex;flex-wrap:wrap;gap:.45rem 1rem;align-items:center}
+.training-links a,.game-directory a,.training-course li a{display:inline-flex;align-items:center;min-height:44px;color:#483b99;font-weight:650}
+.game-directory{margin:1rem 0}.training-course,.game-page{padding-block:2rem}
+.training-course ol{padding-inline-start:1.8rem}.training-course li{padding:.35rem 0}
+.adaptive-option{display:flex;align-items:center;gap:.6rem;min-height:44px}
+#side-pads:not([hidden]){display:grid;grid-template-columns:1fr 1fr;gap:12px;width:min(100%,460px)}
+#side-pads button{min-height:clamp(80px,20dvh,150px);border:0;border-radius:20px;background:#5646aa;color:white;font-size:2rem;touch-action:manipulation;user-select:none}
+#side-pads button:last-child{background:#235c80}#side-pads small{font-size:.85rem}#side-pads button:active{filter:brightness(1.25)}
+#duel-url{width:100%}.game-page h1{font-size:clamp(1.65rem,5vw,2.6rem)}
+@supports(content-visibility:auto){.faq-section,.closing-section,.install-section{content-visibility:auto;contain-intrinsic-size:auto 320px}}
+body[data-game="quiz"] :is(label:has(#lab-bpm),label:has(#lab-sub),#lab-play),
+body[data-game="subdivision"] :is(#lab-quiz,p:has(#lab-guess)){display:none}
+@media(max-width:700px){
+ body[data-play-focus="mode"]:not(.focus-paused) :is(.adaptive-option,.game-directory){display:none}
+}

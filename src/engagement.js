@@ -42,7 +42,7 @@ if(!Number.isFinite(storedVolume)||storedVolume<0||storedVolume>100)storedVolume
 let volume=storedVolume/100;
 window.rizupitaGetVolume=()=>volume;
 const volumeSlider=get('game-volume');
-volumeSlider.value=String(storedVolume);
+if(volumeSlider)volumeSlider.value=String(storedVolume);
 function setVolume(value){
   const n=Number(value);
   const v=Number.isFinite(n)?Math.max(0,Math.min(100,n)):70;
@@ -50,16 +50,16 @@ function setVolume(value){
   get('game-volume-text').textContent=v+'%';
   safeWrite(VOLUME_KEY,String(v));
 }
-volumeSlider.addEventListener('input',event=>setVolume(event.target.value));
-setVolume(storedVolume);
+volumeSlider?.addEventListener('input',event=>setVolume(event.target.value));
+if(volumeSlider)setVolume(storedVolume);
 
 const haptic=get('game-haptic');
-haptic.checked=safeRead(HAPTIC_KEY)==='true';
-haptic.addEventListener('change',()=>{
+if(haptic)haptic.checked=safeRead(HAPTIC_KEY)==='true';
+haptic?.addEventListener('change',()=>{
   safeWrite(HAPTIC_KEY,String(haptic.checked));
 });
 window.rizupitaTapFeedback=()=>{
-  if(haptic.checked&&typeof navigator.vibrate==='function'){
+  if((haptic?.checked??(safeRead(HAPTIC_KEY)==='true'))&&typeof navigator.vibrate==='function'){
     try{navigator.vibrate(9);}catch{}
   }
 };
@@ -68,6 +68,7 @@ function sendEvent(name,params={}){
   window.dispatchEvent(new CustomEvent('rizupita:analytics',{detail:{name,params}}));
 }
 function renderLevel(){
+  if(!get('level-number'))return;
   const details=levelInfo(profile.xp);
   get('level-number').textContent=String(details.level);
   get('level-rank').textContent=details.title;
@@ -83,6 +84,7 @@ function renderLevel(){
 }
 function todaySpec(){return dailyChallenge(localDayKey());}
 function renderDaily(){
+  if(!get('daily-start'))return;
   const spec=todaySpec(),today=spec.day;
   const completed=profile.dailyDays?.includes(today);
   get('daily-date').textContent=today.replaceAll('-','/');
@@ -94,7 +96,7 @@ function renderDaily(){
     '今日のチャレンジは未達成。達成でボーナスXP！';
   get('daily-start').textContent=completed?'もう一度挑戦する ↗':'今日のチャレンジを始める ↗';
 }
-get('daily-start').addEventListener('click',()=>{
+get('daily-start')?.addEventListener('click',()=>{
   const spec=todaySpec();
   sendEvent('daily_challenge_start',{tempo:spec.bpm});
   window.dispatchEvent(new CustomEvent('rizupita:daily-start',{detail:spec}));
@@ -117,6 +119,7 @@ function svgEl(tag,attrs={},textValue){
   return el;
 }
 function drawGrowth(){
+  if(!get('growth-plot'))return;
   document.querySelectorAll('[data-growth-bpm]').forEach(b=>{
     const chosen=Number(b.dataset.growthBpm)===growthBpm;
     b.classList.toggle('is-active',chosen);b.setAttribute('aria-pressed',String(chosen));
@@ -171,6 +174,7 @@ document.querySelectorAll('[data-growth-metric]').forEach(button=>button.addEven
 }));
 
 function renderBadges(){
+  if(!get('achievement-grid'))return;
   const unlocked=earnedBadges(history(),profile);
   get('achievement-count').textContent=Object.values(unlocked).filter(Boolean).length+' / '+badgeSpecs.length;
   const root=get('achievement-grid');root.replaceChildren();
@@ -205,6 +209,7 @@ function saveProfile(){
 window.addEventListener('rizupita:result',event=>{
   const result=event.detail?.result;
   if(!result||!Number.isFinite(result.score))return;
+  if(safeRead(PROFILE_KEY))profile=loadProfile();
   const previous=levelInfo(profile.xp).level;
   profile.xp+=experienceFor(result.score);
   if(event.detail?.daily?.day){
@@ -228,12 +233,13 @@ window.addEventListener('rizupita:result',event=>{
 window.addEventListener('rizupita:mode-result',event=>{
   const data=event.detail;
   if(!data||!Number.isFinite(data.score))return;
+  if(safeRead(PROFILE_KEY))profile=loadProfile();
   const previous=levelInfo(profile.xp).level;
   profile.xp+=experienceFor(data.score,data.mode);
   profile.modeCounts=profile.modeCounts||{};
   profile.modeCounts[data.mode]=(Number(profile.modeCounts[data.mode])||0)+1;
   saveProfile();
-  if(levelInfo(profile.xp).level>previous)get('level-message').textContent='レベルアップ！ おめでとう！';
+  if(get('level-message')&&levelInfo(profile.xp).level>previous)get('level-message').textContent='レベルアップ！ おめでとう！';
 });
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)renderDaily();});
 renderLevel();renderDaily();renderBadges();drawGrowth();

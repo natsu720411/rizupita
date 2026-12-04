@@ -26,14 +26,8 @@ if(latencySlider) {
   latencySlider.addEventListener('input',writeLatency);
 }
 
-const specs={
- practice:{title:'メトロノーム練習',desc:'音に合わせて24拍タップ。ズレを見ながら繰り返し練習しよう。',help:'カウント後、24回の音に合わせてタップ！'},
- offbeat:{title:'裏拍チャレンジ',desc:'16回鳴るメトロノームの「ちょうど真ん中」を狙ってタップ。',help:'音と次の音の間を狙ってタップ！'},
- silence:{title:'無音テンポキープ',desc:'最初の8拍は音が鳴るけれど、後半8拍は無音。自分のテンポを試そう。',help:'8拍目のあと音が消えても、そのままタップ！'},
- memory:{title:'リズム記憶',desc:'8拍のフレーズを聴いて覚え、次の8拍で同じ場所だけをタップ。',help:'お手本を聴いて、後半8拍でパターンを再現！'},
- switchbeat:{title:'表拍・裏拍スイッチ',desc:'奇数拍は音に合わせ、偶数拍は音と音の中間を狙う16拍ゲーム。',help:'1・3・5…は音と一緒、2・4・6…は音と音の間！'},
- accent:{title:'アクセントキャッチ',desc:'4拍のカウントのあと、強い音だけをタップ。16拍の中に8回のチャンスがあります。',help:'「タップ」の拍で押して、「休み」の拍は待とう。'}
-};
+import {specs} from './game-catalog.js';
+import {tempoChart,adaptiveBpm} from './training-core.js';
 const modeButtons=[...document.querySelectorAll('[data-mode]')];
 const modeTap=byId('mode-pad'),modeStart=byId('mode-start'),modeStop=byId('mode-stop');
 const modeTempo=byId('mode-bpm');
@@ -43,6 +37,7 @@ const liveModeMeter=byId('mode-meter');
 const modeAverage=createInstantMeter('mode-average-meter');
 const modeSummary=byId('mode-summary');
 const accentCues=byId('accent-cues');
+const sidePads=[...document.querySelectorAll('[data-side]')];
 let latestModeResult=null;
 function renderAccentCues(bar,activeBeat=-1){
   ACCENT_CHART[bar].forEach((accent,i)=>{
@@ -55,7 +50,9 @@ function renderAccentCues(bar,activeBeat=-1){
 function prepareModeView(playing=false){
   modeSummary.hidden=true;
   liveModeMeter.hidden=!playing;
-  modeTap.hidden=!playing;
+  modeTap.hidden=!playing||mode==='alternate';
+  byId('side-pads').hidden=!playing||mode!=='alternate';
+  sidePads.forEach(pad=>pad.disabled=true);
   accentCues.hidden=mode!=='accent';
   if(mode==='accent')renderAccentCues(0);
 }
@@ -98,6 +95,7 @@ function stopMode(quiet=false){
   token++;
   if(rafId){cancelAnimationFrame(rafId);rafId=0;}
   if(state?.nodes){state.nodes.forEach(node=>{try{node.stop();}catch{}});}
+  byId('side-pads').hidden=true;
   state=null;modeTap.disabled=true;modeTap.classList.remove('is-hit');
   if(document.body.dataset.playFocus==='mode')delete document.body.dataset.playFocus;
   modeStart.hidden=false;modeStart.disabled=false;modeStop.hidden=true;
@@ -201,6 +199,10 @@ async function beginMode(){
         if(pattern[i])targets.push({time:start+(8+i)*interval,hit:null,index:i+1});
       }
       end=start+16*interval+.18;
+    }else if(currentMode==='tempo'){
+      targets=tempoChart(start,bpm);
+      for(const target of targets)playTone(context,target.time,target.index%4===1?940:650,.16,nodes);
+      end=targets.at(-1).time+targets.at(-1).interval;
     }else if(currentMode==='accent'){
       const beats=ACCENT_CHART.flat();
       beats.forEach((accent,i)=>{
@@ -239,7 +241,10 @@ function frame(){
   const allowedAt=state.start + (state.mode==='memory'?8*state.interval:state.mode==='offbeat'?state.interval/2:0) - scoringWindowSeconds(state.interval);
   if(t>=allowedAt&&modeTap.disabled){
     modeTap.disabled=false;
-    if(state.focusPadOnReady&&document.activeElement===document.body)modeTap.focus({preventScroll:true});
+    sidePads.forEach(pad=>pad.disabled=false);
+    if(state.focusPadOnReady&&document.activeElement===document.body){
+      (state.mode==='alternate'?sidePads[0]:modeTap).focus({preventScroll:true});
+    }
   }
   let label='';
   if(t<state.start){
@@ -249,6 +254,9 @@ function frame(){
     label=i<=8?'お手本 '+i+' / 8 拍': 'あなたの番 '+(i-8)+' / 8 拍';
     if(i>8)announce('お手本と同じ場所だけをタップ！');
     else announce('まずはリズムを覚えよう。まだタップしないでね。');
+  }else if(state.mode==='tempo'){
+    const beat=state.targets.findLast(target=>target.time<=t);
+    label=beat.index+' / 16 拍 · '+beat.bpm+' BPM';
   }else if(state.mode==='accent'){
     const beatsPerBar=ACCENT_CHART[0].length;
     const beat=Math.min(ACCENT_CHART.length*beatsPerBar-1,Math.floor((t-state.start)/state.interval));
@@ -260,7 +268,8 @@ function frame(){
     const length=state.mode==='practice'?24:16;
     const i=Math.min(length,Math.floor((t-state.start)/state.interval)+1);
     label=i+' / '+length+' 拍';
-    if(state.mode==='silence'&&i>8)announce('ここから無音！テンポをキープしよう。');
+    if(state.mode==='alternate')announce(i%2?'左（F）':'右（J）');
+    else if(state.mode==='silence'&&i>8)announce('ここから無音！テンポをキープしよう。');
     else if(state.mode==='offbeat')announce('音と音の中間を狙おう！');
     else if(state.mode==='switchbeat')announce(i%2===1?'表拍：音と同時に！':'裏拍：音と音の間を狙おう！');
     else announce('音のタイミングに合わせてタップ！');
@@ -268,18 +277,19 @@ function frame(){
   if(label!==state.lastProgress){state.lastProgress=label;byId('mode-progress').textContent=label;}
   rafId=requestAnimationFrame(frame);
 }
-function tapMode(event){
-  if(!state||modeTap.disabled)return;
+function tapMode(event,side){
+  if(!state||modeTap.disabled||(state.mode==='alternate'&&!side))return;
   const time=getEventTime(event,state.ctx);
   if(time<state.start-.25 || time>state.end) return;
   if(state.mode==='memory'&&time<state.start+8*state.interval){return;}
-  const windowSec=scoringWindowSeconds(state.interval);
+
   let best=null,diff=Infinity;
   for(const target of state.targets){
     if(target.hit!==null)continue;
     const delta=time-target.time;
     if(Math.abs(delta)<Math.abs(diff)){diff=delta;best=target;}
   }
+  const windowSec=scoringWindowSeconds(best?.interval??state.interval);
   if(!best||Math.abs(diff)>windowSec){
     state.extra++;
     const closest=state.targets.reduce((a,b)=>Math.abs(time-a.time)<=Math.abs(time-b.time)?a:b);
@@ -289,8 +299,13 @@ function tapMode(event){
     byId('mode-result').textContent=duplicate?'同じ拍を2回タップしました':'判定範囲外。音をよく聴いて再挑戦！';
     return;
   }
+  if(state.mode==='alternate'&&side!==(best.index%2?'left':'right')){
+    state.extra++;
+    byId('mode-result').textContent=best.index%2?'この拍は左です':'この拍は右です';
+    return;
+  }
   best.hit=diff*1000;
-  modeMeter.update(best.hit,state.bpm);
+  modeMeter.update(best.hit,best.bpm??state.bpm);
   window.rizupitaTapFeedback?.();
   modeTap.classList.remove('is-hit');void modeTap.offsetWidth;modeTap.classList.add('is-hit');
   byId('mode-result').textContent=Math.abs(diff)<.045?'ピタッ！ ✨':(diff>0?'少し遅め！':'少し早め！');
@@ -323,13 +338,32 @@ function finishMode(){
   latestModeResult={mode:result.mode,bpm:result.bpm,score};
   byId('mode-share').hidden=false;
   updateModeBest();
+  if(byId('adaptive').checked){
+    const next=adaptiveBpm(result.bpm,score);
+    setModeTempo(next);
+    byId('mode-result').textContent=message+' 次回は '+next+' BPM';
+    window.dispatchEvent(new CustomEvent('rizupita:analytics',{detail:{name:'difficulty_adjust',params:{tempo:next,mode:result.mode}}}));
+  }
   if(focusResult){
     byId('mode-summary-title').focus({preventScroll:true});
     modeSummary.scrollIntoView({block:'start'});
   }
-  window.dispatchEvent(new CustomEvent('rizupita:mode-result',{detail:{mode:result.mode,bpm:result.bpm,score}}));
+  window.dispatchEvent(new CustomEvent('rizupita:mode-result',{detail:{mode:result.mode,bpm:result.bpm,score,hits}}));
   window.dispatchEvent(new CustomEvent('rizupita:analytics',{detail:{name:'mode_complete',params:{mode:result.mode,tempo:result.bpm,score}}}));
 }
+for(const pad of sidePads){
+  pad.addEventListener('pointerdown',event=>{
+    if(event.button!==0)return;
+    event.preventDefault();
+    tapMode(event,pad.dataset.side);
+  });
+  pad.addEventListener('click',event=>{if(event.detail===0)tapMode(event,pad.dataset.side);});
+}
+window.addEventListener('keydown',event=>{
+  if(state?.mode!=='alternate'||event.repeat||!['KeyF','KeyJ'].includes(event.code))return;
+  event.preventDefault();
+  tapMode(event,event.code==='KeyF'?'left':'right');
+});
 modeStart.addEventListener('click',beginMode);
 modeStop.addEventListener('click',()=>{
   stopMode();
@@ -376,8 +410,10 @@ async function shareModeResult() {
   }
 }
 byId('mode-share').addEventListener('click',shareModeResult);
-const requestedMode=new URLSearchParams(location.search).get('game');
+const requestedMode=document.body.dataset.game||new URLSearchParams(location.search).get('game');
 if(!selectMode(requestedMode))updateModeBest();
+const preset=new URLSearchParams(location.search).get('bpm');
+if(validBpm(preset)!==null)setModeTempo(preset);
 
 // Create a shareable PNG locally in the browser. No scores or images leave the device.
 let latest=null;

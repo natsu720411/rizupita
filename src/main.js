@@ -2,6 +2,8 @@ import './style.css';
 import './extras.js';
 import './analytics.js';
 import './engagement.js';
+import './training.js';
+import {parseDuel} from './training-core.js';
 import {nearestBeatIndex,scoreBeats,rankResults,normalizeInputTimeStamp} from './rhythm-core.js';
 import {createInstantMeter} from './timing-meter.js';
 import {validBpm,compareAttempts,recommendTraining,calibrationHint} from './upgrade-core.js';
@@ -475,7 +477,8 @@ window.addEventListener('rizupita:daily-start',event=>{
 $('recommend-start').addEventListener('click',()=>{
   const button=$('recommend-start');
   window.dispatchEvent(new CustomEvent('rizupita:recommend-mode',{detail:{mode:button.dataset.mode,bpm:Number(button.dataset.bpm)}}));
-  $('modes').scrollIntoView({behavior:'smooth',block:'start'});
+  $('mode-start').focus({preventScroll:true});
+  $('mode-player').scrollIntoView({block:'start'});
 });
 $('calibration-apply').addEventListener('click',()=>{
   const value=Number($('calibration-apply').dataset.value);
@@ -491,6 +494,13 @@ $('retry-button').addEventListener('click',()=>{
   resetInterface();document.querySelector('.game-card').scrollIntoView({behavior:'smooth',block:'center'});
 });
 $('share-button').addEventListener('click',shareResult);
+const duel=parseDuel(location.search);
+if(duel){
+  setDifficulty(duel.bpm);
+  const invite=$('duel-invite');
+  invite.hidden=false;
+  invite.textContent='友だちの記録は '+duel.bpm+' BPMで '+duel.score+'点。同じBPMで診断して勝負しよう！';
+}
 clearProgress();
 renderHistory();
 renderLeaderboard();
