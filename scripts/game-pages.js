@@ -18,7 +18,8 @@ export function generatePages(){
   for(const [key,{title,desc,help}] of Object.entries(pages)){
     const url='https://rizupita.vercel.app/games/'+key+'/';
     const isLab=!specs[key];
-    const content=isLab?lab:player;
+    const content=isLab?lab:player.replace('id="mode-start"', 'disabled id="mode-start"');
+    const engine=isLab?'tempo-lab':'extras';
     const html=`<!doctype html><html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>${title}｜無料リズム練習・リズピタ</title><meta name="description" content="${desc}">
 <link rel="canonical" href="${url}"><meta property="og:url" content="${url}"><meta property="og:title" content="${title}｜リズピタ"><meta property="og:description" content="${desc}">
@@ -26,7 +27,7 @@ export function generatePages(){
 <body data-game="${key}"><main class="container game-page"><a class="brand" href="/">♪ リズピタ</a>
 <h1>${title}</h1><p>${desc}</p><p>${tips[key]||help||''}</p><p role="status" id="lesson-note"></p>
 ${content}<a href="/#course">7日間コースへ</a> · <a href="/#diagnosis">リズム感を診断する</a>
-${directory}</main><script type="module" src="/src/game-page.js"></script></body></html>`;
+${directory}</main><script type="module" src="/src/game-page.js"></script><script type="module" src="/src/${engine}.js"></script></body></html>`;
     mkdirSync('games/'+key,{recursive:true});
     writeFileSync('games/'+key+'/index.html',html);
   }

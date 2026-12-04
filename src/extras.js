@@ -411,6 +411,7 @@ async function shareModeResult() {
 }
 byId('mode-share').addEventListener('click',shareModeResult);
 const requestedMode=document.body.dataset.game||new URLSearchParams(location.search).get('game');
+modeStart.disabled=false;
 if(!selectMode(requestedMode))updateModeBest();
 const preset=new URLSearchParams(location.search).get('bpm');
 if(validBpm(preset)!==null)setModeTempo(preset);
